@@ -298,6 +298,7 @@ func (u UserPrompt) Draw(state *Peco) {
 			Fill: false,
 		})
 	default:
+		// Fallback in case no rune below matches the caret
 		posX = c.Pos() + queryStartX
 		// the caret is in the middle of the string
 		cfgCursor, cbgCursor := u.cursorStyle()
@@ -306,6 +307,9 @@ func (u UserPrompt) Draw(state *Peco) {
 			fg := u.styles.Query.Fg
 			bg := u.styles.Query.Bg
 			if i == c.Pos() {
+				// Runes differ in width, so take the cursor column
+				// from where this one is drawn, not from its index.
+				posX = queryStartX + prev
 				fg = cfgCursor
 				bg = cbgCursor
 			}
