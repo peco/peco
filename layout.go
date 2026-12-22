@@ -278,7 +278,9 @@ func (u UserPrompt) Draw(state *Peco) {
 			Bg:   bg,
 			Fill: true,
 		})
-		u.screen.Print(PrintArgs{
+		// Take the cursor column from the cells Print filled. StringWidth
+		// measures grapheme clusters, so it can exceed what was drawn.
+		posX = queryStartX + u.screen.Print(PrintArgs{
 			X:    queryStartX,
 			Y:    location,
 			Fg:   fg,
@@ -286,7 +288,6 @@ func (u UserPrompt) Draw(state *Peco) {
 			Msg:  qs,
 			Fill: false,
 		})
-		posX = queryStartX + runewidth.StringWidth(qs)
 		cfgCursor, cbgCursor := u.cursorStyle()
 		u.screen.Print(PrintArgs{
 			X:    posX,
