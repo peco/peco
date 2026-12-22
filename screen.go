@@ -502,7 +502,9 @@ func (t *TcellScreen) Print(args PrintArgs) int {
 func cellColumns(r rune) int {
 	// tcell measures with uniseg and draws nothing for a rune of width 0. Some
 	// of those, such as skin tone modifiers, are not 0 wide to runewidth.
-	if uniseg.StringWidth(string(r)) == 0 {
+	// The halfwidth katakana voicing marks keep a blank column, so that text
+	// without them does not read as a different word.
+	if r != 0xFF9E && r != 0xFF9F && uniseg.StringWidth(string(r)) == 0 {
 		return 0
 	}
 	return runewidth.RuneWidth(r)

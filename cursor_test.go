@@ -117,6 +117,7 @@ func TestPromptUndrawnRuneTakesNoColumns(t *testing.T) {
 		{name: "caret after text after modifier", query: "\U0001F44D\U0001F3FDX", caret: 3, want: 10, xCol: 9},
 		{name: "caret after trailing vowel sign", query: "\u0995\u09be", caret: 2, want: 8},
 		{name: "caret on text after vowel sign", query: "\u0995\u09beX", caret: 2, want: 8, xCol: 8},
+		{name: "halfwidth voicing mark keeps its column", query: "\uff8a\uff9f", caret: 2, want: 9},
 	}
 
 	for _, tc := range testcases {
