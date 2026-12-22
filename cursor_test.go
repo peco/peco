@@ -1,6 +1,7 @@
 package peco
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/gdamore/tcell/v2"
@@ -95,6 +96,52 @@ func TestPromptCursorInsideText(t *testing.T) {
 
 			cursorColumn, _, _ := sim.GetCursor()
 			require.Equal(t, xColumn, cursorColumn)
+		})
+	}
+}
+
+// TestPromptSkinToneModifierTakesNoColumns checks that a skin tone modifier,
+// which is not drawn when stored in its own cell, leaves no blank columns
+// between the text before it and whatever follows: more text or the cursor.
+func TestPromptSkinToneModifierTakesNoColumns(t *testing.T) {
+	// The query text starts at column 7 and U+1F44D covers columns 7 and 8.
+	testcases := []struct {
+		name  string
+		query string
+		caret int
+		want  int
+	}{
+		{name: "caret after trailing modifier", query: "\U0001F44D\U0001F3FD", caret: 2, want: 9},
+		{name: "caret on text after modifier", query: "\U0001F44D\U0001F3FDX", caret: 2, want: 9},
+		{name: "caret after text after modifier", query: "\U0001F44D\U0001F3FDX", caret: 3, want: 10},
+	}
+
+	for _, tc := range testcases {
+		t.Run(tc.name, func(t *testing.T) {
+			sim := tcell.NewSimulationScreen("")
+			require.NoError(t, sim.Init())
+			t.Cleanup(sim.Fini)
+			sim.SetSize(80, 10)
+			screen := NewTcellScreen()
+			screen.screen = sim
+
+			state := New()
+			state.screen = screen
+			state.Filters().Add(filter.NewIgnoreCase())
+			state.Query().Set(tc.query)
+			state.Caret().SetPos(tc.caret)
+
+			prompt, err := NewUserPrompt(screen, AnchorTop, 0, "QUERY>", &state.config.Style)
+			require.NoError(t, err)
+			prompt.Draw(state)
+
+			if strings.HasSuffix(tc.query, "X") {
+				str, _, _ := sim.Get(9, 0)
+				require.Equal(t, "X", str)
+			}
+
+			cursorColumn, _, _ := sim.GetCursor()
+			require.Equal(t, tc.want, cursorColumn)
 		})
 	}
 }

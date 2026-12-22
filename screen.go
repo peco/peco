@@ -497,6 +497,16 @@ func (t *TcellScreen) Print(args PrintArgs) int {
 	return screenPrint(t, args)
 }
 
+// cellColumns returns how many columns a rune takes when drawn in its own cell.
+func cellColumns(r rune) int {
+	// tcell draws nothing for a lone skin tone modifier (U+1F3FB to U+1F3FF),
+	// though runewidth reports two columns for it.
+	if r >= 0x1F3FB && r <= 0x1F3FF {
+		return 0
+	}
+	return runewidth.RuneWidth(r)
+}
+
 // screenPrint writes a string to the screen with tab expansion, ANSI color support, and optional line fill.
 func screenPrint(t Screen, args PrintArgs) int {
 	var written int
@@ -548,7 +558,7 @@ func screenPrint(t Screen, args PrintArgs) int {
 			x += n
 		} else {
 			t.SetCell(x, y, c, efg, ebg)
-			n := runewidth.RuneWidth(c)
+			n := cellColumns(c)
 			x += n
 			written += n
 		}

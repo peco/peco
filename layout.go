@@ -314,7 +314,7 @@ func (u UserPrompt) Draw(state *Peco) {
 				bg = cbgCursor
 			}
 			u.screen.SetCell(queryStartX+prev, location, r, fg, bg)
-			prev += runewidth.RuneWidth(r)
+			prev += cellColumns(r)
 		}
 		fg := u.styles.Query.Fg
 		bg := u.styles.Query.Bg
