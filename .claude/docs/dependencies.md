@@ -54,4 +54,5 @@ internal/buffer → line
 - `github.com/jessevdk/go-flags` — CLI flag parsing
 - `github.com/lestrrat-go/pdebug` — debug logging
 - `github.com/mattn/go-runewidth` — Unicode width calculation
+- `github.com/rivo/uniseg` — finds runes tcell does not draw (screen.go)
 - `github.com/stretchr/testify` — test assertions

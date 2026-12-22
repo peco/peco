@@ -15,6 +15,7 @@ import (
 	"github.com/peco/peco/config"
 	"github.com/peco/peco/internal/ansi"
 	"github.com/peco/peco/internal/keyseq"
+	"github.com/rivo/uniseg"
 )
 
 // Screen hides the terminal library from the consuming code so that
@@ -497,6 +498,18 @@ func (t *TcellScreen) Print(args PrintArgs) int {
 	return screenPrint(t, args)
 }
 
+// cellColumns returns how many columns a rune takes when drawn in its own cell.
+func cellColumns(r rune) int {
+	// tcell measures with uniseg and draws nothing for a rune of width 0. Some
+	// of those, such as skin tone modifiers, are not 0 wide to runewidth.
+	// The halfwidth katakana voicing marks keep a blank column, so that text
+	// without them does not read as a different word.
+	if r != 0xFF9E && r != 0xFF9F && uniseg.StringWidth(string(r)) == 0 {
+		return 0
+	}
+	return runewidth.RuneWidth(r)
+}
+
 // screenPrint writes a string to the screen with tab expansion, ANSI color support, and optional line fill.
 func screenPrint(t Screen, args PrintArgs) int {
 	var written int
@@ -548,7 +561,7 @@ func screenPrint(t Screen, args PrintArgs) int {
 			x += n
 		} else {
 			t.SetCell(x, y, c, efg, ebg)
-			n := runewidth.RuneWidth(c)
+			n := cellColumns(c)
 			x += n
 			written += n
 		}
