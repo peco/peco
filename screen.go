@@ -15,6 +15,7 @@ import (
 	"github.com/peco/peco/config"
 	"github.com/peco/peco/internal/ansi"
 	"github.com/peco/peco/internal/keyseq"
+	"github.com/rivo/uniseg"
 )
 
 // Screen hides the terminal library from the consuming code so that
@@ -499,9 +500,9 @@ func (t *TcellScreen) Print(args PrintArgs) int {
 
 // cellColumns returns how many columns a rune takes when drawn in its own cell.
 func cellColumns(r rune) int {
-	// tcell draws nothing for a lone skin tone modifier (U+1F3FB to U+1F3FF),
-	// though runewidth reports two columns for it.
-	if r >= 0x1F3FB && r <= 0x1F3FF {
+	// tcell measures with uniseg and draws nothing for a rune of width 0. Some
+	// of those, such as skin tone modifiers, are not 0 wide to runewidth.
+	if uniseg.StringWidth(string(r)) == 0 {
 		return 0
 	}
 	return runewidth.RuneWidth(r)
