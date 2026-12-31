@@ -804,3 +804,13 @@ func TestMatchAcrossANSIColorBoundary(t *testing.T) {
 		})
 	}
 }
+
+func TestIgnoreCaseLiteralOffsets(t *testing.T) {
+	f := NewIgnoreCase()
+	ctx := f.NewContext(t.Context(), "k -skip")
+	out := make(pipeline.ChanOutput, 3)
+	require.NoError(t, f.Apply(ctx, makeLines("éKK_k", "skip k", "ok"), out))
+	require.Len(t, out, 2)
+	require.Equal(t, [][]int{{2, 6}, {7, 8}}, (<-out).(indexer).Indices())
+	require.Equal(t, [][]int{{1, 2}}, (<-out).(indexer).Indices())
+}
