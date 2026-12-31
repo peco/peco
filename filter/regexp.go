@@ -261,6 +261,13 @@ func (rf *Regexp) applyInternal(ctx context.Context, lines []line.Line, em LineE
 			continue
 		}
 
+		if rf.quotemeta && len(posRegexps) == 1 {
+			if indices := literalMatchIndices(posRegexps[0], v); len(indices) > 0 {
+				em.Emit(ctx, line.GetMatched(l, indices))
+			}
+			continue
+		}
+
 		// Positive matching (existing AND logic)
 		allMatched := true
 		matches = matches[:0]
@@ -313,6 +320,27 @@ func (rf *Regexp) applyInternal(ctx context.Context, lines []line.Line, em LineE
 		em.Emit(ctx, line.GetMatched(l, result))
 	}
 	return nil
+}
+
+// A single non-empty literal matches in order without overlaps, so only
+// adjacent highlights need merging. Keep regexp's Unicode case folding.
+func literalMatchIndices(rx *regexp.Regexp, text string) [][]int {
+	var indices [][]int
+	for offset := 0; offset < len(text); {
+		m := rx.FindStringIndex(text[offset:])
+		if m == nil {
+			break
+		}
+		m[0] += offset
+		m[1] += offset
+		if len(indices) > 0 && m[0] == offset {
+			indices[len(indices)-1][1] = m[1]
+		} else {
+			indices = append(indices, m)
+		}
+		offset = m[1]
+	}
+	return indices
 }
 
 func (rf *Regexp) SupportsParallel() bool {
