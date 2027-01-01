@@ -261,31 +261,42 @@ func (rf *Regexp) applyInternal(ctx context.Context, lines []line.Line, em LineE
 			continue
 		}
 
-		if rf.quotemeta && len(posRegexps) == 1 {
-			if indices := literalMatchIndices(posRegexps[0], v); len(indices) > 0 {
-				em.Emit(ctx, line.GetMatched(l, indices))
-			}
-			continue
-		}
-
 		// Positive matching (existing AND logic)
 		allMatched := true
 		matches = matches[:0]
 	TryRegexps:
 		for _, rx := range posRegexps {
-			match := rx.FindAllStringIndex(v, -1)
-			if match == nil {
+			n := len(matches)
+			if rf.quotemeta {
+				// A literal has no anchors, so searching the rest of the
+				// line finds what FindAllStringIndex would, without its
+				// 10-slot result slice.
+				for offset := 0; offset < len(v); {
+					m := rx.FindStringIndex(v[offset:])
+					if m == nil {
+						break
+					}
+					m[0] += offset
+					m[1] += offset
+					matches = append(matches, m)
+					offset = m[1]
+				}
+			} else {
+				matches = append(matches, rx.FindAllStringIndex(v, -1)...)
+			}
+			if len(matches) == n {
 				allMatched = false
 				break TryRegexps
 			}
-			matches = append(matches, match...)
 		}
 
 		if !allMatched {
 			continue
 		}
 
-		sort.Sort(byMatchStart(matches))
+		if len(matches) > 1 {
+			sort.Sort(byMatchStart(matches))
+		}
 
 		// We need to "dedupe" the results. For example, if we matched the
 		// same region twice, we don't want that to be drawn
@@ -320,27 +331,6 @@ func (rf *Regexp) applyInternal(ctx context.Context, lines []line.Line, em LineE
 		em.Emit(ctx, line.GetMatched(l, result))
 	}
 	return nil
-}
-
-// A single non-empty literal matches in order without overlaps, so only
-// adjacent highlights need merging. Keep regexp's Unicode case folding.
-func literalMatchIndices(rx *regexp.Regexp, text string) [][]int {
-	var indices [][]int
-	for offset := 0; offset < len(text); {
-		m := rx.FindStringIndex(text[offset:])
-		if m == nil {
-			break
-		}
-		m[0] += offset
-		m[1] += offset
-		if len(indices) > 0 && m[0] == offset {
-			indices[len(indices)-1][1] = m[1]
-		} else {
-			indices = append(indices, m)
-		}
-		offset = m[1]
-	}
-	return indices
 }
 
 func (rf *Regexp) SupportsParallel() bool {
