@@ -804,3 +804,51 @@ func TestMatchAcrossANSIColorBoundary(t *testing.T) {
 		})
 	}
 }
+
+func TestIgnoreCaseLiteralOffsets(t *testing.T) {
+	f := NewIgnoreCase()
+	ctx := f.NewContext(t.Context(), "k -skip")
+	out := make(pipeline.ChanOutput, 3)
+	require.NoError(t, f.Apply(ctx, makeLines("éKK_k", "skip k", "ok"), out))
+	require.Len(t, out, 2)
+	require.Equal(t, [][]int{{2, 6}, {7, 8}}, (<-out).(indexer).Indices())
+	require.Equal(t, [][]int{{1, 2}}, (<-out).(indexer).Indices())
+}
+
+func TestMultiTermLiteralOffsets(t *testing.T) {
+	testcases := []struct {
+		name  string
+		query string
+		line  string
+		want  [][]int
+	}{
+		{name: "repeated terms", query: "ab cd", line: "ab cd ab cd", want: [][]int{{0, 2}, {3, 5}, {6, 8}, {9, 11}}},
+		{name: "touching matches", query: "ab cd", line: "ababcd", want: [][]int{{0, 6}}},
+		{name: "overlapping matches", query: "abc bcd", line: "abcd", want: [][]int{{0, 4}}},
+		{name: "contained match", query: "abcd bc", line: "xabcd", want: [][]int{{1, 5}}},
+		{name: "multibyte text", query: "é k", line: "ékxék", want: [][]int{{0, 3}, {4, 7}}},
+		{name: "regexp characters", query: "a.b (", line: "axb a.b(", want: [][]int{{4, 8}}},
+		{name: "term missing", query: "ab zz", line: "ab-ab", want: nil},
+	}
+	filters := map[string]*Regexp{
+		"IgnoreCase":    NewIgnoreCase(),
+		"CaseSensitive": NewCaseSensitive(),
+		"SmartCase":     NewSmartCase(),
+	}
+
+	for filterName, f := range filters {
+		for _, tc := range testcases {
+			t.Run(filterName+"/"+tc.name, func(t *testing.T) {
+				ctx := f.NewContext(t.Context(), tc.query)
+				out := make(pipeline.ChanOutput, 1)
+				require.NoError(t, f.Apply(ctx, makeLines(tc.line), out))
+				if tc.want == nil {
+					require.Empty(t, out)
+					return
+				}
+				require.Len(t, out, 1)
+				require.Equal(t, tc.want, (<-out).(indexer).Indices())
+			})
+		}
+	}
+}

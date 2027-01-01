@@ -266,19 +266,37 @@ func (rf *Regexp) applyInternal(ctx context.Context, lines []line.Line, em LineE
 		matches = matches[:0]
 	TryRegexps:
 		for _, rx := range posRegexps {
-			match := rx.FindAllStringIndex(v, -1)
-			if match == nil {
+			n := len(matches)
+			if rf.quotemeta {
+				// A literal has no anchors, so searching the rest of the
+				// line finds what FindAllStringIndex would, without its
+				// 10-slot result slice.
+				for offset := 0; offset < len(v); {
+					m := rx.FindStringIndex(v[offset:])
+					if m == nil {
+						break
+					}
+					m[0] += offset
+					m[1] += offset
+					matches = append(matches, m)
+					offset = m[1]
+				}
+			} else {
+				matches = append(matches, rx.FindAllStringIndex(v, -1)...)
+			}
+			if len(matches) == n {
 				allMatched = false
 				break TryRegexps
 			}
-			matches = append(matches, match...)
 		}
 
 		if !allMatched {
 			continue
 		}
 
-		sort.Sort(byMatchStart(matches))
+		if len(matches) > 1 {
+			sort.Sort(byMatchStart(matches))
+		}
 
 		// We need to "dedupe" the results. For example, if we matched the
 		// same region twice, we don't want that to be drawn
