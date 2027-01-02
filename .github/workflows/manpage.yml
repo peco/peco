@@ -15,7 +15,7 @@ jobs:
       - name: Generate man page
         run: bash contrib/man/generate.sh
       - name: Create Pull Request
-        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
+        uses: peter-evans/create-pull-request@e5b5aa8e18f676760a46ca8f5678522165749f77 # v8.1.5
         with:
           commit-message: "docs: regenerate man page from README"
           title: "docs: update man page"
